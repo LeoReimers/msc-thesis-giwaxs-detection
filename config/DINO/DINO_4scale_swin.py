@@ -2,7 +2,7 @@ _base_ = ['coco_transformer.py']
 
 num_classes=91
 
-lr = 1.5e-05                     # Start-LR = 5.0e-05
+lr = 1.5e-05
 lr_backbone = 1.5e-06
 param_dict_type = 'default'
 lr_backbone_names = ['backbone.0']
@@ -12,7 +12,7 @@ ddetr_lr_param = False
 batch_size = 4
 weight_decay = 0.0001
 epochs = 350
-lr_drop = 1000                 # ignoriert, solange lr_drop_list gesetzt ist
+lr_drop = 1000                 # ignored when multi_step_lr is True
 save_checkpoint_interval = 1000
 clip_max_norm = 0.1
 onecyclelr = False

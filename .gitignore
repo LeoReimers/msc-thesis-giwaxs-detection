@@ -1,9 +1,9 @@
-# Trainings-Outputs & Daten
+# Training outputs and data
 output/
 data/
 datasets/
 
-# Build-Artefakte (C++/CUDA Ops etc.)
+# Build artifacts (C++/CUDA ops etc.)
 *.egg-info/
 build/
 dist/
@@ -15,9 +15,12 @@ models/dino/ops/*.so
 *.pt
 *.ckpt
 *.log
-runs/              # TensorBoard (falls genutzt)
-wandb/             # Weights & Biases (falls genutzt)
-slurm-*.out        # SLURM-Logs
+# TensorBoard (if used)
+runs/
+# Weights & Biases (if used)
+wandb/
+# SLURM logs
+slurm-*.out
 slurm-*.err
 
 # Python/Tooling
