@@ -1,6 +1,5 @@
 #!/bin/bash
-# File: $WORK/DINO/scripts/start_dino.sh
-# Robust start: sets env, resumes from checkpoint if present, starts training.
+# Start script: sets env, resumes from checkpoint if present, starts training.
 set -euo pipefail
 
 # Make sure WORK exists (safety net; normally set by cluster)

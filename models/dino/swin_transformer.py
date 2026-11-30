@@ -177,8 +177,8 @@ class SwinTransformerBlock(nn.Module):
         self.window_size_w = window_size_w
         #self.window_size = window_size
 
-        self.shift_size = shift_size          # W-Shift: window_size_w // 2 für shifted Blocks
-        self.shift_size_h = window_size_h // 2 if shift_size > 0 else 0  # H-Shift: window_size_h // 2
+        self.shift_size = shift_size          # width shift: window_size_w // 2 for shifted blocks
+        self.shift_size_h = window_size_h // 2 if shift_size > 0 else 0  # height shift: window_size_h // 2
         self.mlp_ratio = mlp_ratio
         assert 0 <= self.shift_size < self.window_size_w, "shift_size must in 0-window_size"
 
@@ -537,20 +537,20 @@ class SwinTransformer(nn.Module):
 
         # build layers
         self.layers = nn.ModuleList()
-        # Beispiel: in __init__ oder per **kw übergeben
-        stop_down_at = getattr(self, "stop_down_at", None)  # None, 3 oder 2 etc.
+        # Example: set in __init__ or passed via **kw
+        stop_down_at = getattr(self, "stop_down_at", None)  # None, 3, 2, etc.
         
-        # prepare downsample list: standardmäßig überall PatchMerging außer letzter Stage
+        # prepare downsample list: by default PatchMerging after every stage except the last
         downsamplelist = [PatchMerging for _ in range(self.num_layers)]
         downsamplelist[-1] = None
         
-        # Kanalbreiten je Stage (wie üblich verdoppelt PatchMerging die Kanäle der nächsten Stage)
+        # Channels per stage (as usual, PatchMerging doubles the channels of the next stage)
         num_features = [int(embed_dim * 2 ** i) for i in range(self.num_layers)]
         
-        # Anwenden des Stopp-Punkts: ab (stop_down_at) kein Downsampling mehr
+        # Apply the stop point: no further downsampling from stop_down_at on
         if stop_down_at is not None:
-            # Beispiel: stop_down_at=3  -> Stage 3 UND 4 ohne weiteres Downsampling
-            for i in range(stop_down_at - 1, self.num_layers - 1):  # alle ?berg?nge ab stop_down_at deaktivieren
+            # Example: stop_down_at=3 -> no further downsampling for stages 3 and 4
+            for i in range(stop_down_at - 1, self.num_layers - 1):  # disable all transitions from stop_down_at on
                 downsamplelist[i] = None
             # Without PatchMerging, the channel count of the following stages must not double,
             # so num_features is adjusted from the next stage on:

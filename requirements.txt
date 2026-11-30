@@ -5,7 +5,6 @@ submitit
 torch>=1.5.0
 torchvision>=0.6.0
 git+https://github.com/cocodataset/panopticapi.git#egg=panopticapi
-panoptic
 scipy
 termcolor
 addict
