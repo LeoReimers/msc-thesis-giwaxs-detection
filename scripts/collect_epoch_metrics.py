@@ -2,21 +2,21 @@
 # -*- coding: utf-8 -*-
 
 """
-Collect & Plot (Cluster-Version)
+Collect & Plot (cluster version)
 
-Für jeden Run unter /mnt/lustre/work/schreiber/szb559/DINO/output/<RUN>/:
-  - sammelt AP_total (aus exp_log_single.txt oder exp_ap_40_polar.txt)
-  - sammelt loss_giou (training_stats.txt)
-  - schreibt /output/<RUN>/<RUN>_metrics.txt  mit:  epoch ap_total loss_giou
+For each run under /mnt/lustre/work/schreiber/szb559/DINO/output/<RUN>/:
+  - collects AP_total (from exp_log_single.txt or exp_ap_40_polar.txt)
+  - collects loss_giou (training_stats.txt)
+  - writes /output/<RUN>/<RUN>_metrics.txt  with:  epoch ap_total loss_giou
 
-Erzeugt EINEN Vergleichs-Plot (AP links, loss_giou rechts) für alle angegebenen Runs:
+Creates one comparison plot (AP left, loss_giou right) for all given runs:
   /mnt/lustre/work/schreiber/szb559/DINO/Plots/compare_<runs>.png
 
-Histogram-Logging:
-  - schreibt Gruppenstatistik wie zuvor, aber in
+Histogram logging:
+  - writes the group statistics to
     /mnt/lustre/work/schreiber/szb559/DINO/Histograms/MetrixNew.txt
-  - zusätzlich 5. Metrik: best_AP_total_all_runs (Maximum von AP_total über alle Epochen
-    und alle in --run übergebenen Runs in diesem Script-Aufruf)
+  - additional 5th metric: best_AP_total_all_runs (maximum of AP_total over all epochs
+    and all runs passed with --run in this call)
 """
 
 import argparse
@@ -76,15 +76,15 @@ LR_DROP_LINEWIDTH = 1.2
 
 # ============================================================
 
-# Pfad-Defaults
+# Default paths
 OUTPUT_BASE_DEFAULT = "/mnt/lustre/work/schreiber/szb559/DINO/output"
 PLOTS_BASE_DEFAULT  = "/mnt/lustre/work/schreiber/szb559/DINO/Plots"
 
-# Histogram-Logging-Defaults
+# Histogram logging defaults
 HISTOGRAM_BASE_DEFAULT = "/mnt/lustre/work/schreiber/szb559/DINO/Histograms"
 HISTOGRAM_METRIX_NAME  = "MetrixNew.txt"
 
-# Anzahl der letzten Epochen für die Mittelwerte:
+# Number of final epochs used for the means:
 MEAN_LAST_EPOCHS_LOSS = 8
 MEAN_LAST_EPOCHS_AP   = 8
 
@@ -124,8 +124,8 @@ def prettify_run_label(name: str) -> str:
 # ----------------------------- Parsers ---------------------------------------
 def _parse_ap_from_exp_log(path: str, take_second: bool = True):
     """
-    Liest AP_total aus exp_log_single.txt.
-    Erwartet Zeilen mit 'exp metrics' und 'epoch N', nimmt den letzten Float in der Zeile.
+    Reads AP_total from exp_log_single.txt.
+    Expects lines with 'exp metrics' and 'epoch N' and takes the last float in the line.
     """
     if not os.path.isfile(path):
         return {}
@@ -156,9 +156,9 @@ def _parse_ap_from_exp_log(path: str, take_second: bool = True):
 
 def _parse_ap_from_polar_txt(path: str):
     """
-    Liest AP_total aus exp_ap_40_polar.txt.
-    Format: pro Zeile genau ein Float (AP_total), ohne Epoch-Angabe.
-    Epoch wird als Zeilenindex 0,1,2,... angenommen.
+    Reads AP_total from exp_ap_40_polar.txt.
+    Format: exactly one float (AP_total) per line, without epoch.
+    The epoch is taken as the line index 0,1,2,...
     """
     if not os.path.isfile(path):
         return {}
@@ -179,9 +179,9 @@ def _parse_ap_from_polar_txt(path: str):
 
 def parse_ap_total(run_dir: str, take_second: bool = True):
     """
-    Sucht zuerst exp_log_single.txt (altes Format),
-    falls dort nichts gefunden wird, exp_ap_40_polar.txt (neues Format).
-    Rückgabe: dict {epoch -> ap_total}
+    Looks for exp_log_single.txt (old format) first,
+    then for exp_ap_40_polar.txt (new format) if nothing is found there.
+    Returns: dict {epoch -> ap_total}
     """
     exp_log_path = os.path.join(run_dir, "exp_log_single.txt")
     ap_map = _parse_ap_from_exp_log(exp_log_path, take_second=take_second)
@@ -194,7 +194,7 @@ def parse_ap_total(run_dir: str, take_second: bool = True):
 
 
 def parse_loss_giou(training_stats_path: str):
-    """loss_giou aus training_stats.txt (Dict-String nach 'epoch: N')."""
+    """loss_giou from training_stats.txt (dict string after 'epoch: N')."""
     if not os.path.isfile(training_stats_path):
         return {}
     out = {}
@@ -216,7 +216,7 @@ def parse_loss_giou(training_stats_path: str):
 
 # ----------------------------- Plot helpers ----------------------------------
 def floor_for_log(values, ymin):
-    """Werte <=0 minimal anheben, damit log-Scale robust bleibt (nur Darstellung)."""
+    """Raise values <= 0 slightly so that the log scale works (display only)."""
     out, bumped = [], False
     floor_val = ymin * 1.001
     for v in values:
@@ -271,8 +271,8 @@ def main():
 
     # Figure/Axes
     plt.figure(figsize=FIGSIZE)
-    ax_left  = plt.gca()          # AP links
-    ax_right = ax_left.twinx()    # loss_giou rechts
+    ax_left  = plt.gca()          # AP left
+    ax_right = ax_left.twinx()    # loss_giou right
 
     colors = plt.rcParams['axes.prop_cycle'].by_key().get(
         'color',
@@ -322,7 +322,7 @@ def main():
                     best_ap_all_run = run
                     best_ap_all_epoch = e
 
-        # Je-Run TXT schreiben
+        # Write the per-run TXT file
         out_name = args.outfile_name or f"{run}_metrics.txt"
         out_path = os.path.join(run_dir, out_name)
         with open(out_path, "w", encoding="utf-8") as w:
@@ -439,7 +439,7 @@ def main():
         ncol=LEGEND_NCOL
     )
 
-    # ---------------- Gruppenstatistik & Ausgabe ----------------
+    # ---------------- Group statistics & output ----------------
     if mean_loss_rows:
         group_mean_loss = None
         sem_group_loss  = None
@@ -556,7 +556,7 @@ def main():
 
     plt.tight_layout()
 
-    # Speichern
+    # Save
     os.makedirs(PLOTS_BASE_DEFAULT, exist_ok=True)
     out_plot = os.path.join(args.plots_base, f"compare_{short_name}.png")
     plt.savefig(out_plot, dpi=300)
