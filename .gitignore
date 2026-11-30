@@ -21,6 +21,8 @@ slurm-*.out        # SLURM-Logs
 slurm-*.err
 
 # Python/Tooling
+__pycache__/
+*.pyc
 .pytest_cache/
 .coverage
 .venv/
