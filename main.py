@@ -191,7 +191,7 @@ def _make_weights(model_without_ddp, optimizer, scheduler_to_save, epoch, args, 
     }
     if train_stats is not None and 'global_step' in train_stats:
         w['global_step'] = int(train_stats['global_step'])
-    # RNG-States mitsichern (wichtig für stabilen Restart)
+    # Also save the RNG states (needed for a consistent restart)
     import random, numpy as np, torch
     w['py_rng_state']    = random.getstate()
     w['np_rng_state']    = np.random.get_state()
@@ -288,17 +288,17 @@ def main(args):
     
     if getattr(args, "multi_step_lr", False):
         # --- START CUSTOM SCHEDULER ---
-        # Dieser Scheduler unterstützt individuelle Gamma-Werte pro Step (auch > 1.0)
+        # This scheduler supports an individual gamma value per milestone (also > 1.0)
         print(f"[INFO] Using Custom LambdaLR with drops {args.lr_drop_list} and gammas {getattr(args, 'lr_gammas', 'default 0.1')}")
         
         def custom_lr_lambda(epoch):
             factor = 1.0
-            # Gammas laden (Fallback auf 0.1 falls nicht in Config)
+            # Load gammas (fallback 0.1 if not in the config)
             gammas = getattr(args, 'lr_gammas', [0.1] * len(args.lr_drop_list))
             
             for i, milestone in enumerate(args.lr_drop_list):
                 if epoch >= milestone:
-                    # Wenn Epoche >= Milestone, Faktor anpassen
+                    # Apply the factor once epoch >= milestone
                     current_gamma = gammas[i] if i < len(gammas) else 0.1
                     factor *= current_gamma
             return factor
@@ -315,10 +315,10 @@ def main(args):
 
     output_dir = Path(args.output_dir)
 
-    # global_step für Logging/Resuming
+    # global_step for logging/resuming
     global_step = 0
 
-    # Falls im output_dir schon ein Checkpoint liegt: standardmäßig resumin
+    # Resume by default if output_dir already contains a checkpoint
     if os.path.exists(os.path.join(args.output_dir, 'checkpoint.pth')):
         args.resume = os.path.join(args.output_dir, 'checkpoint.pth')
 
@@ -348,7 +348,7 @@ def main(args):
                     logger.info(f"Could not load LR scheduler state: {e}")
             args.start_epoch = checkpoint['epoch'] + 1
 
-            # Scheduler-Epoch synchronisieren
+            # Synchronize the scheduler epoch
             try:
                 expected_last_epoch = args.start_epoch - 1
                 if hasattr(lr_scheduler, "last_epoch") and lr_scheduler.last_epoch != expected_last_epoch:
@@ -358,7 +358,7 @@ def main(args):
             except Exception as e:
                 logger.info(f"[LR SYNC] skipped ({e})")
 
-        # RNG-Zustände wiederherstellen
+        # Restore the RNG states
         import random as _rnd, numpy as _np, torch as _th
         if 'py_rng_state' in checkpoint:    _rnd.setstate(checkpoint['py_rng_state'])
         if 'np_rng_state' in checkpoint:    _np.random.set_state(checkpoint['np_rng_state'])
@@ -366,7 +366,7 @@ def main(args):
         if 'cuda_rng_state_all' in checkpoint and _th.cuda.is_available():
             _th.cuda.set_rng_state_all(checkpoint['cuda_rng_state_all'])
 
-        # global_step aus Checkpoint lesen (falls vorhanden)
+        # Read global_step from the checkpoint (if present)
         try:
             if isinstance(checkpoint, dict):
                 global_step = int(checkpoint.get('global_step', 0))
@@ -429,7 +429,7 @@ def main(args):
         epoch_start_time = time.time()
         logger.info(f"[epoch {epoch}] start")
 
-        # Zeitbasierte / Signal-basierte Mid-Epoch-Checkpoints
+        # Time-based / signal-based mid-epoch checkpoints
         save_every_sec = int(getattr(args, 'save_every_minutes', 0)) * 60 if hasattr(args, 'save_every_minutes') else 0
         _next_time_save = [time.time() + save_every_sec]
 
@@ -464,7 +464,7 @@ def main(args):
             save_callback=_do_save_mid_epoch,
             global_step=global_step,
         )
-        # global_step aus train_stats übernehmen
+        # Take global_step from train_stats
         global_step = int(train_stats.get('global_step', global_step))
 
         # Logs
@@ -475,12 +475,12 @@ def main(args):
         with open(output_dir / 'loss_giou.txt', 'a+') as f:
             f.write('epoch: ' + str(epoch) + ' loss_giou: ' + str(train_stats['loss_giou']) + "\n")
 
-        # LR-Scheduler pro Epoche updaten (wie vorher)
+        # Update the LR scheduler once per epoch
         if lr_scheduler is not None:
             lr_scheduler.step()
 
 
-        # Am Ende der Epoche Haupt-Checkpoint speichern
+        # Save the main checkpoint at the end of the epoch
         if args.output_dir:
             scheduler_to_save = lr_scheduler
             weights = _make_weights(
@@ -491,7 +491,7 @@ def main(args):
                 weights['ema_model'] = ema_m.module.state_dict()
             _save_ckpt(output_dir, weights)
 
-            # optional: Zusatz-Checkpoints alle N Epochen
+            # optional: additional checkpoints every N epochs
             save_every = getattr(args, 'save_checkpoint_interval', None)
             if save_every and (epoch + 1) % save_every == 0:
                 _save_ckpt(output_dir, weights, extra_tag=f"e{epoch:04}")
@@ -560,7 +560,7 @@ def main(args):
                 with open(output_dir / 'exp_ap_40_polar.txt', 'a+') as f:
                     f.write(f"{eval_ap}\n")
             else:
-                # Falls der Pfad doch mal nicht stimmt, explizite Meldung:
+                # Write an explicit message if the dataset is not found
                 with open(output_dir / 'eval_error.txt', 'a+') as f:
                     f.write(f"epoch {epoch}: dataset not found at {dset_path}\n")
         except Exception as e:
@@ -587,16 +587,16 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser('DETR training and evaluation script', parents=[get_args_parser()])
     args = parser.parse_args()
 
-    # Harmonisierung beider Flags
+    # Harmonize both flags
     args.evaluate = bool(getattr(args, "evaluate", False) or getattr(args, "eval", False))
     args.eval = args.evaluate
 
-    # Wenn im angegebenen output_dir bereits ein checkpoint.pth liegt: daraus resumin
+    # Resume from checkpoint.pth if it already exists in output_dir
     ckpt_in_output = os.path.join(args.output_dir, 'checkpoint.pth')
     if os.path.isfile(ckpt_in_output):
         args.resume = ckpt_in_output
 
-    # Wenn resume gesetzt ist, output_dir auf den Checkpoint-Ordner setzen
+    # If resume is set, use the checkpoint folder as output_dir
     if getattr(args, "resume", None):
         resume_dir = os.path.dirname(args.resume)
         if os.path.isdir(resume_dir):

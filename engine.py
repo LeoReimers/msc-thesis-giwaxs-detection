@@ -48,7 +48,7 @@ def train_one_epoch(
     - should_save_callback(): bool  -> wird innerhalb der Epoche regelmäßig abgefragt.
     - save_callback(tag: str)       -> wird aufgerufen, wenn should_save_callback() True liefert.
     """
-    # Sicherer Default für global_step
+    # Safe default for global_step
     global_step = int(global_step) if global_step is not None else 0
 
     scaler = torch.cuda.amp.GradScaler(enabled=getattr(args, "amp", False))
@@ -87,7 +87,7 @@ def train_one_epoch(
                 for k in loss_dict.keys() if k in weight_dict
             )
 
-        # Reduktion für Logging (auch bei DDP)
+        # Reduce losses for logging (also with DDP)
         loss_dict_reduced = utils.reduce_dict(loss_dict)
         loss_dict_reduced_unscaled = {f'{k}_unscaled': v
                                       for k, v in loss_dict_reduced.items()}
@@ -117,7 +117,7 @@ def train_one_epoch(
                 torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm)
             optimizer.step()
 
-        # Per-Iteration-Scheduler (OneCycleLR)
+        # Per-iteration scheduler (OneCycleLR)
         if getattr(args, "onecyclelr", False) and lr_scheduler is not None:
             lr_scheduler.step()
 
@@ -132,17 +132,17 @@ def train_one_epoch(
             metric_logger.update(class_error=loss_dict_reduced['class_error'])
         metric_logger.update(lr=optimizer.param_groups[0]["lr"])
 
-        # --- global_step INKREMENTIEREN ---
+        # --- Increment global_step ---
         global_step += 1
 
-        # --- Mid-Epoch-Save (nur Rank-0) ---
+        # --- Mid-epoch save (rank 0 only) ---
         if should_save_callback is not None and save_callback is not None:
             try:
                 if should_save_callback() and utils.is_main_process():
                     tag = f"e{epoch:04}_it{global_step}"
                     save_callback(tag)
             except Exception as _e:
-                # bewusst nur loggen; Training darf nicht crashen
+                # Only log the error, so that training does not crash
                 if logger is not None:
                     logger.info(f"[mid-epoch save] skipped due to error: {_e}")
 
@@ -152,7 +152,7 @@ def train_one_epoch(
                 print("BREAK!"*5)
                 break
 
-    # optionale, epiloge Anpassungen am Kriterium
+    # Optional end-of-epoch adjustments of the criterion
     if getattr(criterion, 'loss_weight_decay', False):
         criterion.loss_weight_decay(epoch=epoch)
     if getattr(criterion, 'tuning_matching', False):
@@ -163,7 +163,7 @@ def train_one_epoch(
     print("Averaged stats:", metric_logger)
 
     resstat = {k: meter.global_avg for k, meter in metric_logger.meters.items() if meter.count > 0}
-    # global_step zurückgeben (für Checkpointing in main)
+    # Return global_step (for checkpointing in main)
     resstat['global_step'] = int(global_step)
 
     if getattr(criterion, 'loss_weight_decay', False):

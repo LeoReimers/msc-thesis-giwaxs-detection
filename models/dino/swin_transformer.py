@@ -306,14 +306,14 @@ class PatchMerging(nn.Module):
         if self.downsample is not None:
             x_down = self.downsample(x, H, W)
             
-            # --- FIX: Korrekte Berechnung der neuen Größe für das nächste Layer ---
+            # --- Output resolution for the next layer ---
             if hasattr(self.downsample, 'rh') and hasattr(self.downsample, 'rw'):
-                # Wenn wir AdaptivePatchMerging nutzen, die dortigen Faktoren nehmen
-                # (H + rh - 1) // rh entspricht ceil(H / rh)
+                # With AdaptivePatchMerging, use its reduction factors
+                # (H + rh - 1) // rh equals ceil(H / rh)
                 Wh = (H + self.downsample.rh - 1) // self.downsample.rh
                 Ww = (W + self.downsample.rw - 1) // self.downsample.rw
             else:
-                # Standard Swin Fall (immer durch 2 teilen)
+                # Standard Swin case (always divide by 2)
                 Wh, Ww = (H + 1) // 2, (W + 1) // 2
             # ----------------------------------------------------------------------
 
@@ -323,15 +323,15 @@ class PatchMerging(nn.Module):
         
 class AdaptivePatchMerging(nn.Module):
     """
-    Erlaubt asymmetrisches Downsampling (z.B. H/2, W/1).
-    Ersetzt das Standard PatchMerging.
+    Allows asymmetric downsampling (e.g. H/2, W/1).
+    Replaces the standard PatchMerging.
     """
     def __init__(self, dim, norm_layer=nn.LayerNorm, reduction_factor=(2, 2)):
         super().__init__()
         self.dim = dim
         self.rh, self.rw = reduction_factor # rh=Height reduction, rw=Width reduction
         
-        # Input: dim * (rh * rw) -> Output: 2 * dim (immer Kanalverdopplung wie bei Swin)
+        # Input: dim * (rh * rw) -> Output: 2 * dim (channels always double, as in Swin)
         self.input_dim = dim * self.rh * self.rw
         self.output_dim = 2 * dim
 
@@ -351,12 +351,12 @@ class AdaptivePatchMerging(nn.Module):
         
         x = x.view(B, H, W, C)
 
-        # Padding falls H oder W nicht teilbar durch Faktor
+        # Pad if H or W is not divisible by the factor
         pad_input = (H % self.rh != 0) or (W % self.rw != 0)
         if pad_input:
             x = F.pad(x, (0, 0, 0, W % self.rw, 0, H % self.rh))
 
-        # Sammle Pixel basierend auf Reduction Factor (rh, rw)
+        # Gather pixels according to the reduction factors (rh, rw)
         patches = []
         for i in range(self.rh):
             for j in range(self.rw):
@@ -473,13 +473,13 @@ class BasicLayer(nn.Module):
         if self.downsample is not None:
             x_down = self.downsample(x, H, W)
             
-            # --- FIX: Dynamische Berechnung der neuen Größe ---
-            # Prüft, ob unser AdaptivePatchMerging genutzt wird (hat Attribute rh/rw)
+            # --- Output resolution for the next layer ---
+            # Check whether AdaptivePatchMerging is used (has attributes rh/rw)
             if hasattr(self.downsample, 'rh') and hasattr(self.downsample, 'rw'):
                 Wh = (H + self.downsample.rh - 1) // self.downsample.rh
                 Ww = (W + self.downsample.rw - 1) // self.downsample.rw
             else:
-                # Standard Swin Fall (immer durch 2)
+                # Standard Swin case (always divide by 2)
                 Wh, Ww = (H + 1) // 2, (W + 1) // 2
             # --------------------------------------------------
 
@@ -619,25 +619,25 @@ class SwinTransformer(nn.Module):
         # stochastic depth
         dpr = [x.item() for x in torch.linspace(0, drop_path_rate, sum(depths))]  # stochastic depth decay rule
         
-        # 1. Downsampling-Strategie definieren
+        # 1. Define the downsampling factors
         if downsample_factors is None:
-            # Falls nichts übergeben wurde, Standard (2, 2) nutzen
+            # Default (2, 2) if nothing is passed
             downsample_factors = [(2, 2) for _ in range(self.num_layers - 1)]
 
-        # 2. Features berechnen: Wir verdoppeln Kanäle IMMER (auch bei 2x1 Merge),
-        # damit DINO konsistente Channel-Größen (C, 2C, 4C, 8C) bekommt.
+        # 2. Channels per stage: always doubled (also for a 2x1 merge),
+        # so that DINO gets consistent channel sizes (C, 2C, 4C, 8C).
         self.num_features = [int(embed_dim * 2 ** i) for i in range(self.num_layers)]
 
-        # 3. Layer aufbauen
+        # 3. Build the layers
         self.layers = nn.ModuleList()
         for i_layer in range(self.num_layers):
             
-            # Bestimme Downsampling für das Ende dieser Stage
+            # Downsampling at the end of this stage
             downsample_factory = None
             if i_layer < self.num_layers - 1:
                 factors = downsample_factors[i_layer]
                 
-                # Lokale Factory-Funktion, damit BasicLayer die Klasse instanziieren kann
+                # Local factory function so that BasicLayer can instantiate the class
                 def downsample_factory(dim, norm_layer, f=factors):
                     return AdaptivePatchMerging(dim, norm_layer, reduction_factor=f)
 
@@ -843,7 +843,7 @@ def build_swin_transformer(modelname, pretrain_img_size, **kw):
     print(f"[INFO] Building {modelname} with window_size={kw_cgf.get('window_size', None)} "
       f"window_size_h={kw_cgf.get('window_size_h', None)} "
       f"window_size_w={kw_cgf.get('window_size_w', None)}")
-    # Check ob es schon in kw_cgf ist (da kw schon reingemerged wurde)
+    # Check whether it is already in kw_cgf (kw has already been merged)
     if 'swin' in modelname and 'downsample_factors' not in kw_cgf:
         print("[INFO] Setting custom GIWAXS downsample factors: [(2,2), (2,1), (2,1)]")
         # Update kw_cgf, which is passed to the model class

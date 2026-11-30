@@ -1,6 +1,5 @@
 #!/bin/bash
-# File: $WORK/DINO/scripts/submit_dino.sh
-# Robust SLURM submit wrapper for DINO:
+# SLURM submit wrapper for DINO:
 # - excludes bad nodes by default
 # - ensures srun step gets GPU allocation
 # - keeps SLURM stdout/err AND writes a full log
