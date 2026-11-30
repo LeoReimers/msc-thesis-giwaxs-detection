@@ -43,10 +43,10 @@ def train_one_epoch(
     if global_step is None:
         global_step = 0
     """
-    Führt eine Trainings-Epoche aus.
-    - global_step wird pro Iteration inkrementiert und in resstat zurückgegeben.
-    - should_save_callback(): bool  -> wird innerhalb der Epoche regelmäßig abgefragt.
-    - save_callback(tag: str)       -> wird aufgerufen, wenn should_save_callback() True liefert.
+    Runs one training epoch.
+    - global_step is incremented per iteration and returned in resstat.
+    - should_save_callback(): bool  -> queried regularly within the epoch.
+    - save_callback(tag: str)       -> called when should_save_callback() returns True.
     """
     # Safe default for global_step
     global_step = int(global_step) if global_step is not None else 0
