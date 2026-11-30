@@ -338,7 +338,7 @@ class AdaptivePatchMerging(nn.Module):
         self.reduction = nn.Linear(self.input_dim, self.output_dim, bias=False)
         self.norm = norm_layer(self.input_dim)
         
-        # --- NEU: Sanfte Initialisierung ---
+        # Initialization
         self._init_weights()
 
     def _init_weights(self):
@@ -619,7 +619,6 @@ class SwinTransformer(nn.Module):
         # stochastic depth
         dpr = [x.item() for x in torch.linspace(0, drop_path_rate, sum(depths))]  # stochastic depth decay rule
         
-        # --- START NEUER CODE ---
         # 1. Downsampling-Strategie definieren
         if downsample_factors is None:
             # Falls nichts übergeben wurde, Standard (2, 2) nutzen
@@ -661,13 +660,10 @@ class SwinTransformer(nn.Module):
             self.layers.append(layer)
 
         print(f"[Swin] Initialized with downsample factors: {downsample_factors}")
-        # --- ENDE NEUER CODE ---
-        
-        # Hier habe ich den "alten" Code gelöscht, der den Fehler verursacht hat.
         
         # add a norm layer for each output
         for i_layer in out_indices:
-            # WICHTIG: Hier self.num_features nutzen (statt num_features)
+            # Use self.num_features (channels double at every merge)
             layer = norm_layer(self.num_features[i_layer])
             layer_name = f'norm{i_layer}'
             self.add_module(layer_name, layer)
@@ -850,7 +846,7 @@ def build_swin_transformer(modelname, pretrain_img_size, **kw):
     # Check ob es schon in kw_cgf ist (da kw schon reingemerged wurde)
     if 'swin' in modelname and 'downsample_factors' not in kw_cgf:
         print("[INFO] Setting custom GIWAXS downsample factors: [(2,2), (2,1), (2,1)]")
-        # WICHTIG: Wir müssen kw_cgf updaten, da dieses Dictionary an die Klasse übergeben wird
+        # Update kw_cgf, which is passed to the model class
         kw_cgf['downsample_factors'] = [(2, 2), (2, 1), (2, 1)] 
         
     model = SwinTransformer(pretrain_img_size=pretrain_img_size, **kw_cgf)

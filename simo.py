@@ -721,7 +721,7 @@ class FastSimulation(object):
     def create_detector_mask(self):
         # Detector-Gaps vorübergehend deaktiviert
         self.detector_mask = False
-        # idx_black kannst du initialisieren, falls es irgendwo gelesen wird
+        # idx_black is initialized in case it is read elsewhere
         self.idx_black = torch.zeros(size=(HEIGHT, WIDTH), dtype=torch.bool, device=self.device)
 
     def filter_peaks_detector_gap(self, boxes_peaks_on_rings):

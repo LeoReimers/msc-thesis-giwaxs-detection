@@ -173,7 +173,7 @@ def build_backbone(args):
     elif args.backbone in ['swin_T_224_1k', 'swin_B_224_22k', 'swin_B_384_22k', 'swin_L_224_22k', 'swin_L_384_22k']:
         pretrain_img_size = int(args.backbone.split('_')[-2])
 
-        # [PATCH] Nur vorhandene Args als **kwargs weiterreichen, damit Defaults nicht mit None überschrieben werden
+        # Pass only arguments that are set, so defaults are not overwritten with None
         swin_kwargs = {}
         for k in ['window_size_h', 'window_size_w', 'patch_size_h', 'patch_size_w',
                   'embed_dim', 'depths', 'num_heads', 'stop_down_at']:
@@ -189,8 +189,7 @@ def build_backbone(args):
                     out_indices=tuple(return_interm_indices),
                     dilation=args.dilation,
                     use_checkpoint=use_checkpoint,
-                    **swin_kwargs)  # [PATCH]                
-        print("[DEBUG] patch_embed.in_chans =", backbone.patch_embed.in_chans)
+                    **swin_kwargs)
 
         # freeze some layers
         if backbone_freeze_keywords is not None:
@@ -234,6 +233,6 @@ def build_backbone(args):
 
     model = Joiner(backbone, position_embedding)
     model.num_channels = bb_num_channels
-    # [PATCH] typing.List taugt nicht für isinstance-Checks
+    # typing.List cannot be used in isinstance checks
     assert isinstance(bb_num_channels, (list, tuple)), "bb_num_channels is expected to be list/tuple but {}".format(type(bb_num_channels))
     return model
