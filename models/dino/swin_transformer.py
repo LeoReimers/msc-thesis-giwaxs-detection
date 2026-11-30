@@ -552,15 +552,15 @@ class SwinTransformer(nn.Module):
             # Beispiel: stop_down_at=3  -> Stage 3 UND 4 ohne weiteres Downsampling
             for i in range(stop_down_at - 1, self.num_layers - 1):  # alle ?berg?nge ab stop_down_at deaktivieren
                 downsamplelist[i] = None
-            # Wichtig: Wenn PatchMerging wegfällt, darf die Kanalzahl in der Folgestage NICHT mehr automatisch verdoppeln.
-            # Passe daher num_features ab der Folgestage an:
+            # Without PatchMerging, the channel count of the following stages must not double,
+            # so num_features is adjusted from the next stage on:
             for i in range(stop_down_at, self.num_layers):
                 num_features[i] = num_features[stop_down_at - 1]
         
-        # Optional: bestehende dilation-Logik berücksichtigen (falls du beides unterstützen willst)
+        # Optional: keep the existing dilation logic
         if self.dilation:
             downsamplelist[-2] = None
-            num_features[-1] = int(embed_dim * 2 ** (self.num_layers - 1)) // 2  # falls du die alte Semantik behalten willst
+            num_features[-1] = int(embed_dim * 2 ** (self.num_layers - 1)) // 2  # as in the original code
         
         # build layers
         self.layers = nn.ModuleList()

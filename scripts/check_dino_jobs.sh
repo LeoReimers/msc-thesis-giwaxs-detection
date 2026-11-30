@@ -3,7 +3,7 @@
 
 set -euo pipefail
 
-# Deine JobIDs von gestern
+# Job IDs
 JOBS=("1789354" "1789355")
 
 # Zugehörige Output-Ordner
