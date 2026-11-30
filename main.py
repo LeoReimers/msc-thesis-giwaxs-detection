@@ -496,7 +496,6 @@ def main(args):
             if save_every and (epoch + 1) % save_every == 0:
                 _save_ckpt(output_dir, weights, extra_tag=f"e{epoch:04}")
 
-        # --- Dein GIWAXS-Eval-Block bleibt UNVERÄNDERT dahinter ---
         class ImageProcessing():
 
             def __init__(self, model, postprocessors) -> None:
@@ -603,7 +602,7 @@ if __name__ == '__main__':
         if os.path.isdir(resume_dir):
             args.output_dir = resume_dir
 
-    # Falls kein sinnvoller output_dir gesetzt ist: automatisch einen unter deinem Lustre-Root anlegen
+    # Default output directory if none is set
     if not args.output_dir:
         root = '/mnt/lustre/work/schreiber/szb559/trainingoutputs'
         timestamp = time.strftime("%Y%m%d-%H%M%S")
